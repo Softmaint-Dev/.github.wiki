@@ -1,104 +1,148 @@
-Documentazione del progetto SmartAgent
-Il progetto SmartAgent è un'applicazione Java Spring che gestisce diverse operazioni legate alla gestione di dati, principalmente focalizzandosi su un'integrazione con il database e su interazioni con una rete FTP per la gestione delle immagini. La configurazione, la gestione delle repository, la sicurezza e il multithreading sono alcuni dei concetti centrali del progetto.
 
-Configurazione dell'Application Properties
-L'applicazione utilizza un file application.properties che contiene configurazioni essenziali per l'applicativo, come la connessione al database, la sicurezza JWT, la gestione delle risorse statiche e altre impostazioni specifiche per il cliente.
+# SmartAgent Application
 
-Parametri principali
-Nome dell'applicazione:
+## Overview
 
-properties
-Copia
-Modifica
-spring.application.name=smartagent
-Questo parametro definisce il nome dell'applicazione. smartagent deve essere sostituito con il nome dell'applicazione specifico per il cliente (ad esempio, per il cliente "Dolcibon" si utilizza il nome "dolcibon").
-Connessione al database: La connessione al database SQL Server dipende dalla VPN che si intende utilizzare, quindi:
+**SmartAgent** è un'applicazione di gestione articoli, listini e ordini. Supporta l'autenticazione tramite JWT e interagisce con un database SQL Server per gestire i dati relativi a agenti, prodotti e ordini. Il sistema è configurabile e può essere adattato a diversi clienti tramite modifiche al database e alle configurazioni di rete.
 
-properties
-Copia
-Modifica
-spring.datasource.url=jdbc:sqlserver://172.16.1.2\\Arca16;databaseName=ADB_DOLCIBON;encrypt=false;
-spring.datasource.username=service
-spring.datasource.password=CkAVFMWSsdgxKPv6a2q3Qr
-ADB_DOLCIBON deve essere sostituito con il nome del database del cliente.
-Nota: La connessione può essere modificata per la VPN desiderata.
-Autenticazione JWT:
+## 1. Configurazione `application.properties`
 
-properties
-Copia
-Modifica
-jwt.secret=YXNkZmdoamtscW1ucm9wdHF2d3h5eg==
-jwt.expiration=2592000000
-Questi parametri sono utilizzati per la gestione della sicurezza tramite JWT (JSON Web Tokens). Il segreto (jwt.secret) e il tempo di scadenza (jwt.expiration) devono essere configurati in base alla sicurezza richiesta.
-FTP per gestione immagini:
+### Parametri principali
 
-properties
-Copia
-Modifica
-ftp.server=ws.promedya.it
-ftp.user=agent.ws
-ftp.pass=Nn66llyDoJJSi3T
-ftp.basePath=/img/dolcibon/
-ftp.baseLink=/agent/img/dolcibon/
-Queste configurazioni sono necessarie per interagire con un server FTP che gestisce le immagini. La cartella dolcibon deve essere sostituita con il nome della cartella del cliente.
-Commands per Database e Viste
-L'applicazione esegue una serie di comandi di inizializzazione per modificare le tabelle esistenti e creare delle viste:
+- **spring.application.name**  
+  Nome dell'applicazione. Sostituire `smartagent` con il nome dell'applicazione del cliente.
 
-AgenteTable: Aggiunge colonne alla tabella Agente e inizializza alcuni valori di default:
+  ```properties
+  spring.application.name=smartagent
+  ```
 
-java
-Copia
-Modifica
+- **spring.datasource.url**  
+  Configurazione del datasource. Modificare in base alla VPN utilizzata.
+
+  ```properties
+  spring.datasource.url=jdbc:sqlserver://172.16.1.2\Arca16;databaseName=ADB_DOLCIBON;encrypt=false;
+  ```
+
+  - Il database in questo caso è `ADB_DOLCIBON`, e il nome del cliente (`dolcibon`) deve essere sostituito con quello del cliente prossimo.
+
+  - Se necessario, commentare e usare il seguente per l'ambiente demo:
+
+    ```properties
+    # spring.datasource.url=jdbc:sqlserver://178.32.139.135:1433;encrypt=true;trustServerCertificate=true;databaseName=ADB_DEMO
+    ```
+
+- **spring.datasource.username** e **spring.datasource.password**  
+  Credenziali per il database.
+
+  ```properties
+  spring.datasource.username=service
+  spring.datasource.password=CkAVFMWSsdgxKPv6a2q3Qr
+  ```
+
+- **jwt.secret** e **jwt.expiration**  
+  Parametri per la gestione del token JWT (es. 2592000000ms = 30 giorni).
+
+  ```properties
+  jwt.secret=YXNkZmdoamtscW1ucm9wdHF2d3h5eg==
+  jwt.expiration=2592000000
+  ```
+
+- **FTP Server**  
+  Parametri di configurazione per il server FTP dove vengono salvate le immagini.
+
+  ```properties
+  ftp.server=ws.promedya.it
+  ftp.user=agent.ws
+  ftp.pass=Nn66llyDoJJSi3T
+  ftp.basePath=/img/dolcibon/
+  ftp.baseLink=/agent/img/dolcibon/
+  ```
+
+## 2. Comandi SQL e Operazioni
+
+### **AgenteTable**
+
+Questi comandi vengono eseguiti al primo avvio dell'applicazione per modificare la tabella `Agente`.
+
+```java
 jdbcTemplate.execute("ALTER TABLE Agente ADD xSmartAgentPassword VARCHAR(255) NULL;");
 jdbcTemplate.execute("ALTER TABLE Agente ADD xSmartAgentEnable BIT NULL;");
 jdbcTemplate.execute("ALTER TABLE Agente ADD xSmartAgenteMagazzino VARCHAR(255) NULL;");
 jdbcTemplate.execute("ALTER TABLE Agente ADD xSmartAgenteDocumenti VARCHAR(255) NULL;");
 jdbcTemplate.execute("UPDATE Agente set xSmartAgentPassword = '', xSmartAgentEnable = '0'");
-ImageTable: Aggiunge una colonna xURL alla tabella ARImg per memorizzare il link all'immagine:
+```
 
-java
-Copia
-Modifica
+### **ImageTable**
+
+Modifica della tabella `ARImg` per aggiungere la colonna `xURL`.
+
+```java
 jdbcTemplate.execute("ALTER TABLE ARImg ADD xURL VARCHAR(255) NULL;");
-ScTable: Aggiunge una colonna xConto alla tabella SC:
+```
 
-java
-Copia
-Modifica
+### **ScTable**
+
+Aggiunge la colonna `xConto` alla tabella `SC`.
+
+```java
 jdbcTemplate.execute("ALTER TABLE SC ADD xConto NUMERIC(18, 0) NULL;");
-ViewCreator: Crea viste basate sulle tabelle con il prefisso x_smartagent_:
+```
 
-sql
-Copia
-Modifica
-CREATE VIEW x_smartagent_[tableName] AS ...;
-Componenti principali del sistema
-Configurazioni
-FtpConfig: Configurazione per la gestione delle immagini tramite FTP.
-SchedulerConfig: Configurazione per l'esecuzione di processi multithreading.
-SecurityConfig: Configurazione per la protezione delle chiamate HTTP tramite l'uso di JWT, garantendo che solo gli utenti autorizzati possano accedere alle risorse.
-Servizi
-ArcaService: Gestisce le chiamate JPA per recuperare i dati necessari, esclusivamente tramite le viste create dai comandi di inizializzazione.
-AuthService: Gestisce l'autenticazione degli utenti, confrontando le credenziali con quelle nel database (in particolare xSmartAgentPassword e xSmartAgentEnable) per generare un JWT.
-Autenticazione
-L'autenticazione è basata sulle credenziali dell'agente. Quando un agente invia il suo ID e password tramite la richiesta HTTP, l'applicazione verifica se l'account è abilitato (xSmartAgentEnable). Se la verifica è positiva, viene restituito un JWT al frontend.
+### **Vista per ciascun Cliente**
 
-Repository
-I repository sono utilizzati per l'inserimento dei dati, in particolare tramite le chiamate HTTP. Esempio:
+Ogni tabella avrà una vista specifica prefissata con `x_smartagent_` per consentire un accesso tramite JPA.
 
-ARRepository: Recupera il CGConto per gli articoli.
-SaveDotesRepository: Gestisce l'inserimento di ordini nel database.
-Filtraggio Autorizzato
-Il filtro JwtAuthenticationFilter è utilizzato per proteggere tutte le risorse. Esso controlla che il token JWT passato nell'header della richiesta HTTP sia valido. Se il token non è valido o assente, l'applicazione risponde con un errore 401 Unauthorized.
+### **ByteToImageScheduler**
 
-Scheduler
-ByteToImageScheduler: Ogni tot intervallo di tempo, questo scheduler estrae immagini binarie dal database e le salva su un server FTP, associando l'URL dell'immagine alla colonna xURL del database.
-Esempio di Controller
-Un esempio di controller che recupera e visualizza i dati:
+Scheduler che recupera immagini binarie dal database, le salva su un server FTP e aggiorna l'URL nella colonna `xURL`.
 
-java
-Copia
-Modifica
+## 3. Configurazioni
+
+### **FtpConfig**
+
+Configura il server FTP per il salvataggio delle immagini.
+
+### **SchedulerConfig**
+
+Configura i processi asincroni con multithreading per operazioni in background.
+
+### **SecurityConfig**
+
+Imposta le regole di sicurezza per proteggere le chiamate HTTP da accessi non autorizzati.
+
+## 4. Servizi Utilizzati
+
+### **ArcaService**
+
+Interagisce con il database tramite JPA, restituendo informazioni attraverso viste SQL. Le viste sono necessarie per garantire l'accesso ai dati specifici per ciascun cliente.
+
+### **AuthService**
+
+Gestisce l'autenticazione dell'utente utilizzando una combinazione di descrizione agente e password (memorizzata come `xSmartAgentPassword`). Se l'agente è abilitato (`xSmartAgentEnable`), viene generato un token JWT per l'autenticazione.
+
+## 5. Repository
+
+I repository sono utilizzati per accedere ai dati dal database. Esempio di repository per la tabella `AR`:
+
+```java
+public interface ARRepository extends JpaRepository<AR, Long> {
+    AR findByCdAR(String cdAR);
+}
+```
+
+## 6. Sicurezza
+
+### **JwtAuthenticationFilter**
+
+Un filtro di autenticazione JWT verifica la presenza di un token nell'header della richiesta. Se il token è valido, l'utente è autorizzato a proseguire. In caso contrario, la richiesta riceve un errore 401 (Unauthorized).
+
+## 7. Controller di Esempio
+
+### **ListinoController**
+
+Un controller che gestisce richieste per articoli e copertine, restituendo dati in formato paginato.
+
+```java
 @RestController
 @RequestMapping("api/listino")
 public class ListinoController {
@@ -109,27 +153,100 @@ public class ListinoController {
     public ResponseEntity<Map<String, Object>> copertine(
             @RequestParam int page,
             @RequestParam int size,
-            @RequestParam String timeUpd) {
-
+            @RequestParam String timeUpd) { 
         var response = service.getPaginatedData(Table.x_smartagent_Copertina.name(), page, size, "TimeUpd", "1=1", timeUpd);
         return ResponseEntity.ok().body(response);
     }
 
     @GetMapping("/articoli")
-    public ResponseEntity<Map<String, Object>> articoli(
+    public ResponseEntity<Map<String, Object>> dotes(
             @RequestParam int page,
             @RequestParam int size,
             @RequestParam String timeUpd,
-            @RequestParam String cdLs) {
-
+            @RequestParam String cdLs) throws ParseException {
         String query = "TimeUpd >= '" + timeUpd + "'";
-        if (!cdLs.equals("null")) {
-            var response = service.getPaginatedData(Table.x_smartagent_LSArticolo.name(), page, size, "TimeUpd", "Cd_LS = '" + cdLs + "'", timeUpd);
+        if(!cdLs.equals("null")){
+            var response = service.getPaginatedData(Table.x_smartagent_LSArticolo.name(), page, size, "TimeUpd", "Cd_LS = '"+cdLs+"'", timeUpd);
             return ResponseEntity.ok().body(response);
         }
         var response = service.getPaginatedData(Table.x_smartagent_LSArticolo.name(), page, size, "TimeUpd", "1=1", timeUpd);
         return ResponseEntity.ok().body(response);
     }
 }
-Conclusioni
-L'applicazione SmartAgent è progettata per la gestione dinamica dei dati, l'autenticazione degli utenti tramite JWT e la gestione di immagini tramite FTP. I dati vengono prelevati da viste create su misura per il cliente, mentre i servizi e i repository si occupano di elaborare le informazioni. La configurazione e le personalizzazioni per ogni cliente sono facili da applicare modificando le impostazioni nel file application.properties.
+```
+
+### **CreateDocumentController**
+
+Un controller che gestisce la creazione di documenti e l'inserimento nel database.
+
+```java
+@RestController
+@RequestMapping("/api/send")
+public class CreateDocumentController {
+    @Autowired
+    SaveDotesRepository saveDotesRepository;
+
+    @Autowired
+    SaveDorigRepository saveDorigRepository;
+
+    @Autowired
+    ARRepository arRepository;
+
+    @Autowired
+    CFRepository cfRepository;
+
+    @PostMapping
+    public ResponseEntity<Object> getPaginatedData(@RequestBody LinkedHashMap body) {
+        // Logica per salvare il documento e i dettagli
+        return ResponseEntity.ok().body(body);
+    }
+}
+```
+
+## 8. Esempio di Vista SQL
+
+Una vista che recupera informazioni su prodotti, prezzi, descrizioni e giacenza, specifica per cliente.
+
+```sql
+ALTER VIEW x_smartagent_lsarticolo AS
+SELECT 
+    IIF(
+        TRY_CONVERT(NUMERIC(18, 6), ar.Larghezza) IS NULL OR TRY_CONVERT(NUMERIC(18, 6), ar.Larghezza) = 0,
+        0, 
+        IIF(LSScARCFGruppo.Prezzo IS NOT NULL, LSScARCFGruppo.Prezzo, lsa.Prezzo) / TRY_CONVERT(NUMERIC(18, 6), ar.Larghezza)
+    ) AS prezzoSingolo,
+    img.xURL, 
+    ali.Aliquota, 
+    ar.Descrizione AS ARDescrizione, 
+    ar.Cd_Aliquota_V, 
+    ar.Attributi, 
+    ar.Cd_ARMisura, 
+    marca.Cd_ARMarca, 
+    marca.Descrizione as descrizioneMarca,
+	arm.UMFatt,
+    ls.Cd_LS, 
+    ls.Descrizione, 
+    ls.Sconto AS ScontoListino, 
+    lsa.Id_LSArticolo, 
+    lsa.Ud_LSArticolo, 
+    lsa.Id_LSRevisione, 
+    lsa.Cd_AR, 
+    IIF(LSScARCFGruppo.Prezzo IS NOT NULL, LSScARCFGruppo.Prezzo, lsa.Prezzo) AS Prezzo, 
+    IIF(LSScARCFGruppo.Prezzo IS NOT NULL, 1, 0) AS Promo, 
+    lsa.Sconto, 
+    lsa.Provvigione, 
+    lsa.AScaglioni, 
+    lsa.UserIns, 
+    lsa.UserUpd, 
+    lsa.TimeIns, 
+    lsa.TimeUpd, 
+    lsa.Ts, 
+    COALESCE(giac.TotaleGiacenza, 0) AS TotaleGiacenza, 
+    COALESCE(giac.TotaleDisponibile, 0) AS TotaleDisponibile, 
+    COALESCE(giac.TotaleOrdinato, 0) AS TotaleOrdinato, 
+    COALESCE(giac.TotaleImpegnato, 0) AS TotaleImpegnato,
+    COALESCE(
+        (SELECT STUFF( ... )) AS AttributiDescrizione
+FROM dbo.LSArticolo AS lsa
+...
+```
